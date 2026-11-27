@@ -4,6 +4,7 @@ package test;
 import model.Matrix;
 import multiplier.MatrixMultiplier;
 import multiplier.SequentialMultiplier;
+import multiplier.ParallelMultiplier;
 
 public class MatrixTest {
 
