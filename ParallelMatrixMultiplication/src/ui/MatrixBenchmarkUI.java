@@ -70,6 +70,7 @@ public class MatrixBenchmarkUI extends JFrame {
 
     private final JTextField rowsAField = createStyledTextField("400");
     private final JTextField colsAField = createStyledTextField("400");
+    private final JTextField rowsBField = createStyledTextField("400");
     private final JTextField colsBField = createStyledTextField("400");
     private final JTextField thresholdField = createStyledTextField("16");
     private final JTextField threadsField = createStyledTextField("1, 2, 4");
@@ -163,7 +164,7 @@ public class MatrixBenchmarkUI extends JFrame {
                 BorderFactory.createEmptyBorder(16, 18, 16, 18)
         ));
 
-        // Inputs Grid (6 columns nicely aligned)
+        // Inputs Grid (7 columns nicely aligned)
         JPanel grid = new JPanel(new GridBagLayout());
         grid.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
@@ -171,11 +172,12 @@ public class MatrixBenchmarkUI extends JFrame {
         gbc.weightx = 1.0;
 
         addLabeledField(grid, gbc, 0, "Rows A", rowsAField);
-        addLabeledField(grid, gbc, 1, "Cols A / Rows B", colsAField);
-        addLabeledField(grid, gbc, 2, "Cols B", colsBField);
-        addLabeledField(grid, gbc, 3, "Threshold", thresholdField);
-        addLabeledField(grid, gbc, 4, "Threads (e.g. 1, 2, 4)", threadsField);
-        addLabeledField(grid, gbc, 5, "Runs", runsField);
+        addLabeledField(grid, gbc, 1, "Cols A", colsAField);
+        addLabeledField(grid, gbc, 2, "Rows B", rowsBField);
+        addLabeledField(grid, gbc, 3, "Cols B", colsBField);
+        addLabeledField(grid, gbc, 4, "Threshold", thresholdField);
+        addLabeledField(grid, gbc, 5, "Threads (e.g. 1, 2, 4)", threadsField);
+        addLabeledField(grid, gbc, 6, "Runs", runsField);
 
         // Action Buttons Row
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
@@ -189,7 +191,7 @@ public class MatrixBenchmarkUI extends JFrame {
     }
 
     private void addLabeledField(JPanel panel, GridBagConstraints gbc, int col, String labelText, JTextField field) {
-        int rightPad = (col == 5) ? 0 : 12;
+        int rightPad = (col == 6) ? 0 : 12;
 
         gbc.gridx = col;
         gbc.gridy = 0;
@@ -339,18 +341,33 @@ public class MatrixBenchmarkUI extends JFrame {
         try {
             int rowsA = Integer.parseInt(rowsAField.getText().trim());
             int colsA = Integer.parseInt(colsAField.getText().trim());
+            int rowsB = Integer.parseInt(rowsBField.getText().trim());
             int colsB = Integer.parseInt(colsBField.getText().trim());
             int threshold = Integer.parseInt(thresholdField.getText().trim());
             int runs = Integer.parseInt(runsField.getText().trim());
             int[] threads = parseThreads(threadsField.getText().trim());
 
-            if (rowsA <= 0 || colsA <= 0 || colsB <= 0 || threshold <= 0 || runs <= 0) {
+            if (rowsA <= 0 || colsA <= 0 || rowsB <= 0 || colsB <= 0 || threshold <= 0 || runs <= 0) {
                 JOptionPane.showMessageDialog(
                         this,
                         "All numeric parameters must be greater than 0.",
                         "Invalid Input",
                         JOptionPane.WARNING_MESSAGE
                 );
+                return;
+            }
+
+            if (colsA != rowsB) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Invalid Matrix Multiplication!\n"
+                        + "Columns of A must equal Rows of B.\n\n"
+                        + "Matrix A: " + rowsA + " x " + colsA + "\n"
+                        + "Matrix B: " + rowsB + " x " + colsB,
+                        "Incompatible Matrix Dimensions",
+                        JOptionPane.ERROR_MESSAGE
+                );
+                statusLabel.setText("Invalid matrix dimensions");
                 return;
             }
 
@@ -412,6 +429,7 @@ public class MatrixBenchmarkUI extends JFrame {
         clearButton.setEnabled(!running);
         rowsAField.setEnabled(!running);
         colsAField.setEnabled(!running);
+        rowsBField.setEnabled(!running);
         colsBField.setEnabled(!running);
         thresholdField.setEnabled(!running);
         threadsField.setEnabled(!running);
