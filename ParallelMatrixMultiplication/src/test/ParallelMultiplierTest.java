@@ -1,15 +1,17 @@
 package test;
 
-import model.Matrix;
-import multiplier.*;
 import java.util.Arrays;
+import model.Matrix;
+import multiplier.MatrixMultiplier;
+import multiplier.ParallelMultiplier;
+import multiplier.SequentialMultiplier;
 
 public class ParallelMultiplierTest {
 
-    static int[] T = {1, 2, 4, 8, 16};
-    static int[] P = {1, 2, 4};
-    static int passed = 0;
-    static MatrixMultiplier seq = new SequentialMultiplier();
+    private static final int[] THRESHOLDS = {1, 2, 4, 8, 16};
+    private static final int[] PARALLELISM_LEVELS = {1, 2, 4};
+    private static final MatrixMultiplier SEQ = new SequentialMultiplier();
+    private static int passed = 0;
 
     public static void main(String[] args) {
         randomSizes();
@@ -18,137 +20,207 @@ public class ParallelMultiplierTest {
         parallelism();
         races();
         large();
-        System.out.println("passed checks: " + passed);
+
+        System.out.println("Passed checks: " + passed);
         bench();
     }
 
-    static void check(boolean ok, String msg) {
-        if (!ok) throw new AssertionError(msg);
+    private static void check(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
         passed++;
     }
 
-    // random matrices with different sizes, parallel result must equal sequential
-    static void randomSizes() {
-        int[][] s = {{1,1,1},{2,3,4},{5,5,5},{10,7,13},{33,17,29},{64,64,64},{100,50,75},{128,128,128}};
-        long seed = 1;
-        for (int[] x : s) {
-            Matrix a = Matrix.random(x[0], x[1], seed++);
-            Matrix b = Matrix.random(x[1], x[2], seed++);
-            check(new ParallelMultiplier(4, 4).multiply(a, b).equals(seq.multiply(a, b)),
-                    "random size mismatch " + Arrays.toString(x));
+    private static void randomSizes() {
+        int[][] sizes = {
+            {1, 1, 1},
+            {2, 3, 4},
+            {5, 5, 5},
+            {10, 7, 13},
+            {33, 17, 29},
+            {64, 64, 64},
+            {100, 50, 75},
+            {128, 128, 128}
+        };
+
+        long seed = 1L;
+        MatrixMultiplier par = new ParallelMultiplier(4, 4);
+
+        for (int[] s : sizes) {
+            Matrix a = Matrix.random(s[0], s[1], seed++);
+            Matrix b = Matrix.random(s[1], s[2], seed++);
+            Matrix expected = SEQ.multiply(a, b);
+            Matrix actual = par.multiply(a, b);
+
+            check(actual.equals(expected), "Random size mismatch " + Arrays.toString(s));
         }
     }
 
-    // 1xN, Nx1, identity, zero, invalid inputs and bad constructor args
-    static void edgeCases() {
+    private static void edgeCases() {
         MatrixMultiplier par = new ParallelMultiplier(1, 4);
         int n = 7;
         Matrix row = Matrix.random(1, n, 5L);
         Matrix col = Matrix.random(n, 1, 6L);
 
         Matrix dot = par.multiply(row, col);
-        int sum = 0;
-        for (int k = 0; k < n; k++) sum += row.get(0, k) * col.get(k, 0);
-        check(dot.getRowCount() == 1 && dot.getColCount() == 1 && dot.get(0, 0) == sum, "1xN * Nx1");
+        int expectedDot = 0;
+        for (int k = 0; k < n; k++) {
+            expectedDot += row.get(0, k) * col.get(k, 0);
+        }
+        check(
+            dot.getRowCount() == 1 && dot.getColCount() == 1 && dot.get(0, 0) == expectedDot,
+            "1xN * Nx1 failed"
+        );
 
         Matrix outer = par.multiply(col, row);
-        check(outer.getRowCount() == n && outer.getColCount() == n, "Nx1 * 1xN dims");
-        check(outer.equals(seq.multiply(col, row)), "Nx1 * 1xN values");
+        check(outer.getRowCount() == n && outer.getColCount() == n, "Nx1 * 1xN dimensions failed");
+        check(outer.equals(SEQ.multiply(col, row)), "Nx1 * 1xN values failed");
 
         Matrix a = Matrix.random(6, 6, 77L);
-        Matrix id = Matrix.identity(6), z = Matrix.zeros(6, 6);
-        check(par.multiply(a, id).equals(a), "A*I");
-        check(par.multiply(id, a).equals(a), "I*A");
-        check(par.multiply(a, z).equals(z), "A*0");
-        check(par.multiply(z, a).equals(z), "0*A");
+        Matrix id = Matrix.identity(6);
+        Matrix zero = Matrix.zeros(6, 6);
 
-        Matrix w = Matrix.random(1, 50, 8L), t = Matrix.random(50, 20, 9L);
-        check(par.multiply(w, t).equals(seq.multiply(w, t)), "1x50 * 50x20");
+        check(par.multiply(a, id).equals(a), "A * I failed");
+        check(par.multiply(id, a).equals(a), "I * A failed");
+        check(par.multiply(a, zero).equals(zero), "A * 0 failed");
+        check(par.multiply(zero, a).equals(zero), "0 * A failed");
 
-        Matrix[][] bad = {{new Matrix(2, 3), new Matrix(4, 2)}, {null, new Matrix(2, 2)}, {new Matrix(2, 2), null}};
-        for (Matrix[] pair : bad) {
+        Matrix w = Matrix.random(1, 50, 8L);
+        Matrix t = Matrix.random(50, 20, 9L);
+        check(par.multiply(w, t).equals(SEQ.multiply(w, t)), "1x50 * 50x20 failed");
+
+        Matrix[][] badInputs = {
+            {new Matrix(2, 3), new Matrix(4, 2)},
+            {null, new Matrix(2, 2)},
+            {new Matrix(2, 2), null}
+        };
+
+        for (Matrix[] pair : badInputs) {
             boolean caught = false;
-            try { par.multiply(pair[0], pair[1]); }
-            catch (IllegalArgumentException e) { caught = true; }
-            check(caught, "should throw on bad input");
+            try {
+                par.multiply(pair[0], pair[1]);
+            } catch (IllegalArgumentException ex) {
+                caught = true;
+            }
+            check(caught, "Expected IllegalArgumentException for bad input");
         }
 
-        int[][] badArgs = {{0, 4}, {-1, 4}, {4, 0}, {4, -1}};
-        for (int[] ba : badArgs) {
+        int[][] badConstructorArgs = {
+            {0, 4},
+            {-1, 4},
+            {4, 0},
+            {4, -1}
+        };
+
+        for (int[] args : badConstructorArgs) {
             boolean caught = false;
-            try { new ParallelMultiplier(ba[0], ba[1]); }
-            catch (IllegalArgumentException e) { caught = true; }
-            check(caught, "ctor should throw " + ba[0] + "," + ba[1]);
+            try {
+                new ParallelMultiplier(args[0], args[1]);
+            } catch (IllegalArgumentException ex) {
+                caught = true;
+            }
+            check(caught, "Constructor should throw for " + args[0] + ", " + args[1]);
         }
     }
 
-    // same multiplication with threshold 1, 2, 4, 8, 16 (and one bigger than the rows)
-    static void thresholds() {
-        Matrix a = Matrix.random(50, 40, 123L), b = Matrix.random(40, 30, 456L);
-        Matrix exp = seq.multiply(a, b);
-        for (int t : T)
-            check(new ParallelMultiplier(t, 4).multiply(a, b).equals(exp), "threshold " + t);
-        check(new ParallelMultiplier(1000, 4).multiply(a, b).equals(exp), "threshold 1000");
-    }
+    private static void thresholds() {
+        Matrix a = Matrix.random(50, 40, 123L);
+        Matrix b = Matrix.random(40, 30, 456L);
+        Matrix expected = SEQ.multiply(a, b);
 
-    // parallelism 1, 2, 4 combined with every threshold value
-    static void parallelism() {
-        Matrix a = Matrix.random(40, 40, 11L), b = Matrix.random(40, 40, 22L);
-        Matrix exp = seq.multiply(a, b);
-        for (int p : P)
-            for (int t : T)
-                check(new ParallelMultiplier(t, p).multiply(a, b).equals(exp), "t=" + t + " p=" + p);
-    }
-
-    // run many times with a tiny threshold to catch any race condition
-    static void races() {
-        Matrix a = Matrix.random(80, 60, 1001L), b = Matrix.random(60, 70, 2002L);
-        Matrix exp = seq.multiply(a, b);
-        ParallelMultiplier shared = new ParallelMultiplier(2, 4);
-        for (int i = 0; i < 200; i++) {
-            check(new ParallelMultiplier(1, 4).multiply(a, b).equals(exp), "race? run " + i);
-            check(shared.multiply(a, b).equals(exp), "shared instance run " + i);
+        for (int t : THRESHOLDS) {
+            Matrix actual = new ParallelMultiplier(t, 4).multiply(a, b);
+            check(actual.equals(expected), "Threshold mismatch for " + t);
         }
-        check(a.equals(Matrix.random(80, 60, 1001L)) && b.equals(Matrix.random(60, 70, 2002L)), "inputs changed");
+
+        Matrix largeThresholdActual = new ParallelMultiplier(1000, 4).multiply(a, b);
+        check(largeThresholdActual.equals(expected), "Threshold mismatch for 1000");
     }
 
-    // bigger 400x400 matrices, correctness only
-    static void large() {
-        Matrix a = Matrix.random(400, 400, 7L), b = Matrix.random(400, 400, 8L);
-        check(new ParallelMultiplier(16, 4).multiply(a, b).equals(seq.multiply(a, b)), "400x400");
-    }
+    private static void parallelism() {
+        Matrix a = Matrix.random(40, 40, 11L);
+        Matrix b = Matrix.random(40, 40, 22L);
+        Matrix expected = SEQ.multiply(a, b);
 
-    static double time(MatrixMultiplier m, Matrix a, Matrix b) {
-        m.multiply(a, b);
-        m.multiply(a, b);
-        double[] r = new double[5];
-        for (int i = 0; i < r.length; i++) {
-            long s = System.nanoTime();
-            m.multiply(a, b);
-            r[i] = (System.nanoTime() - s) / 1e6;
-        }
-        Arrays.sort(r);
-        return r[2];
-    }
-
-    // prints execution time and speedup (seq time / parallel time), not pass/fail
-    static void bench() {
-        System.out.println("cores: " + Runtime.getRuntime().availableProcessors());
-        for (int n : new int[]{200, 400, 800}) {
-            Matrix a = Matrix.random(n, n, 1L), b = Matrix.random(n, n, 2L);
-            double s = time(seq, a, b);
-            System.out.printf("%n%dx%d seq: %.2f ms%n", n, n, s);
-            for (int p : P) {
-                double t = time(new ParallelMultiplier(16, p), a, b);
-                System.out.printf("  threads=%d: %.2f ms, speedup %.2fx%n", p, t, s / t);
+        for (int p : PARALLELISM_LEVELS) {
+            for (int t : THRESHOLDS) {
+                Matrix actual = new ParallelMultiplier(t, p).multiply(a, b);
+                check(actual.equals(expected), "Mismatch for t=" + t + ", p=" + p);
             }
         }
-        Matrix a = Matrix.random(800, 800, 1L), b = Matrix.random(800, 800, 2L);
-        double s = time(seq, a, b);
-        System.out.println("\nthreshold effect (800x800, 4 threads)");
-        for (int t : T) {
-            double x = time(new ParallelMultiplier(t, 4), a, b);
-            System.out.printf("  threshold=%d: %.2f ms, speedup %.2fx%n", t, x, s / x);
+    }
+
+    private static void races() {
+        Matrix a = Matrix.random(80, 60, 1001L);
+        Matrix b = Matrix.random(60, 70, 2002L);
+        Matrix expected = SEQ.multiply(a, b);
+        MatrixMultiplier shared = new ParallelMultiplier(2, 4);
+
+        for (int i = 0; i < 200; i++) {
+            check(new ParallelMultiplier(1, 4).multiply(a, b).equals(expected), "Race check run " + i);
+            check(shared.multiply(a, b).equals(expected), "Shared instance race run " + i);
+        }
+
+        check(
+            a.equals(Matrix.random(80, 60, 1001L)) && b.equals(Matrix.random(60, 70, 2002L)),
+            "Input matrices were modified"
+        );
+    }
+
+    private static void large() {
+        Matrix a = Matrix.random(400, 400, 7L);
+        Matrix b = Matrix.random(400, 400, 8L);
+        Matrix expected = SEQ.multiply(a, b);
+        Matrix actual = new ParallelMultiplier(16, 4).multiply(a, b);
+
+        check(actual.equals(expected), "400x400 multiplication mismatch");
+    }
+
+    private static double medianTimeMs(MatrixMultiplier multiplier, Matrix a, Matrix b) {
+        // Warmup runs
+        multiplier.multiply(a, b);
+        multiplier.multiply(a, b);
+
+        double[] samples = new double[5];
+        for (int i = 0; i < samples.length; i++) {
+            long start = System.nanoTime();
+            multiplier.multiply(a, b);
+            samples[i] = (System.nanoTime() - start) / 1e6;
+        }
+        Arrays.sort(samples);
+        return samples[samples.length / 2];
+    }
+
+    private static void bench() {
+        System.out.println("Available cores: " + Runtime.getRuntime().availableProcessors());
+
+        double seq800Time = -1;
+        for (int n : new int[]{200, 400, 800}) {
+            Matrix a = Matrix.random(n, n, 1L);
+            Matrix b = Matrix.random(n, n, 2L);
+            double seqTime = medianTimeMs(SEQ, a, b);
+            if (n == 800) {
+                seq800Time = seqTime;
+            }
+
+            System.out.printf("%n%dx%d seq: %.2f ms%n", n, n, seqTime);
+            for (int p : PARALLELISM_LEVELS) {
+                double parTime = medianTimeMs(new ParallelMultiplier(16, p), a, b);
+                double speedup = seqTime / parTime;
+                System.out.printf("  threads=%d: %.2f ms, speedup %.2fx%n", p, parTime, speedup);
+            }
+        }
+
+        if (seq800Time > 0) {
+            Matrix a800 = Matrix.random(800, 800, 1L);
+            Matrix b800 = Matrix.random(800, 800, 2L);
+            System.out.println("\nThreshold effect (800x800, 4 threads)");
+            for (int t : THRESHOLDS) {
+                double parTime = medianTimeMs(new ParallelMultiplier(t, 4), a800, b800);
+                double speedup = seq800Time / parTime;
+                System.out.printf("  threshold=%d: %.2f ms, speedup %.2fx%n", t, parTime, speedup);
+            }
         }
     }
 }
