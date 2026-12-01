@@ -1,10 +1,9 @@
-
 package test;
 
 import model.Matrix;
 import multiplier.MatrixMultiplier;
-import multiplier.SequentialMultiplier;
 import multiplier.ParallelMultiplier;
+import multiplier.SequentialMultiplier;
 
 public class MatrixTest {
 
@@ -12,16 +11,17 @@ public class MatrixTest {
         MatrixMultiplier sequential = new SequentialMultiplier();
         MatrixMultiplier parallel = new ParallelMultiplier(2, 4);
 
-        // Original tests using Sequential
         runAllTests(sequential);
-
-        // Original tests using Parallel
         runAllTests(parallel);
-
-        // Compare Sequential and Parallel results
         testParallelAgainstSequential();
 
         System.out.println("All sequential & parallel matrix tests passed successfully!");
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
     }
 
     private static void runAllTests(MatrixMultiplier multiplier) {
@@ -60,9 +60,7 @@ public class MatrixTest {
         fillMatrix(expected, expectedData);
 
         Matrix actual = multiplier.multiply(a, b);
-
-        assert actual.equals(expected)
-                : "Square matrix test failed";
+        check(actual.equals(expected), "Square matrix test failed");
     }
 
     private static void testNonSquareMatrices(MatrixMultiplier multiplier) {
@@ -70,10 +68,10 @@ public class MatrixTest {
         Matrix b = Matrix.random(4, 3, 84L);
 
         Matrix actual = multiplier.multiply(a, b);
-
-        assert actual.getRowCount() == 2
-                && actual.getColCount() == 3
-                : "Non-square result dimensions wrong";
+        check(
+            actual.getRowCount() == 2 && actual.getColCount() == 3,
+            "Non-square result dimensions wrong"
+        );
     }
 
     private static void testRowAndColumnVectors(MatrixMultiplier multiplier) {
@@ -83,13 +81,15 @@ public class MatrixTest {
         Matrix product1x1 = multiplier.multiply(rowVec, colVec);
         Matrix product5x5 = multiplier.multiply(colVec, rowVec);
 
-        assert product1x1.getRowCount() == 1
-                && product1x1.getColCount() == 1
-                : "1x1 dimension check failed";
+        check(
+            product1x1.getRowCount() == 1 && product1x1.getColCount() == 1,
+            "1x1 dimension check failed"
+        );
 
-        assert product5x5.getRowCount() == 5
-                && product5x5.getColCount() == 5
-                : "5x5 dimension check failed";
+        check(
+            product5x5.getRowCount() == 5 && product5x5.getColCount() == 5,
+            "5x5 dimension check failed"
+        );
     }
 
     private static void testIdentityAndZeroMatrices(MatrixMultiplier multiplier) {
@@ -100,11 +100,8 @@ public class MatrixTest {
         Matrix withIdentity = multiplier.multiply(a, identity);
         Matrix withZero = multiplier.multiply(a, zero);
 
-        assert withIdentity.equals(a)
-                : "Identity multiplication failed";
-
-        assert withZero.equals(zero)
-                : "Zero multiplication failed";
+        check(withIdentity.equals(a), "Identity multiplication failed");
+        check(withZero.equals(zero), "Zero multiplication failed");
     }
 
     private static void testInvalidDimensions(MatrixMultiplier multiplier) {
@@ -112,15 +109,13 @@ public class MatrixTest {
         Matrix b = new Matrix(4, 2);
 
         boolean caught = false;
-
         try {
             multiplier.multiply(a, b);
         } catch (IllegalArgumentException ex) {
             caught = true;
         }
 
-        assert caught
-                : "Expected IllegalArgumentException for incompatible dimensions";
+        check(caught, "Expected IllegalArgumentException for incompatible dimensions");
     }
 
     private static void testParallelAgainstSequential() {
@@ -133,8 +128,10 @@ public class MatrixTest {
         Matrix sequentialResult = sequential.multiply(a, b);
         Matrix parallelResult = parallel.multiply(a, b);
 
-        assert sequentialResult.equals(parallelResult)
-                : "Parallel result does not match Sequential result";
+        check(
+            sequentialResult.equals(parallelResult),
+            "Parallel result does not match Sequential result"
+        );
     }
 
     private static void fillMatrix(Matrix target, int[][] values) {
