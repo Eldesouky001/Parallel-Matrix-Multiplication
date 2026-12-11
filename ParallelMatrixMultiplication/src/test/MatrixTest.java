@@ -61,6 +61,13 @@ public class MatrixTest {
 
         Matrix actual = multiplier.multiply(a, b);
         check(actual.equals(expected), "Square matrix test failed");
+        System.out.println("PASS: " + multiplier.getClass().getSimpleName()
+                + " square 3x3 result = " + actual);
+
+        checkKnownProduct(multiplier, "square 2x2",
+                new int[][]{{1, 2}, {3, 4}},
+                new int[][]{{5, 6}, {7, 8}},
+                new int[][]{{19, 22}, {43, 50}});
     }
 
     private static void testNonSquareMatrices(MatrixMultiplier multiplier) {
@@ -72,6 +79,33 @@ public class MatrixTest {
             actual.getRowCount() == 2 && actual.getColCount() == 3,
             "Non-square result dimensions wrong"
         );
+
+        // Check every result element against a known mathematical result.
+        checkKnownProduct(multiplier, "non-square 2x3 * 3x2",
+                new int[][]{{1, 2, 3}, {4, 5, 6}},
+                new int[][]{{7, 8}, {9, 10}, {11, 12}},
+                new int[][]{{58, 64}, {139, 154}});
+
+        // Three output rows force a split with the test threshold of 2.
+        checkKnownProduct(multiplier, "non-square 3x2 * 2x4",
+                new int[][]{{1, 2}, {3, 4}, {5, 6}},
+                new int[][]{{1, 2, 3, 4}, {5, 6, 7, 8}},
+                new int[][]{{11, 14, 17, 20}, {23, 30, 37, 44}, {35, 46, 57, 68}});
+    }
+
+    private static void checkKnownProduct(MatrixMultiplier multiplier, String label,
+            int[][] aData, int[][] bData, int[][] expectedData) {
+        Matrix a = new Matrix(aData.length, aData[0].length);
+        Matrix b = new Matrix(bData.length, bData[0].length);
+        Matrix expected = new Matrix(expectedData.length, expectedData[0].length);
+        fillMatrix(a, aData);
+        fillMatrix(b, bData);
+        fillMatrix(expected, expectedData);
+
+        Matrix actual = multiplier.multiply(a, b);
+        check(actual.equals(expected), label + " values or dimensions failed");
+        System.out.println("PASS: " + multiplier.getClass().getSimpleName()
+                + " " + label + " result = " + actual);
     }
 
     private static void testRowAndColumnVectors(MatrixMultiplier multiplier) {

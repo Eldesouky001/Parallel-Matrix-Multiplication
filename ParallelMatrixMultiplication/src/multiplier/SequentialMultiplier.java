@@ -8,6 +8,9 @@ public class SequentialMultiplier implements MatrixMultiplier {
     @Override
     public Matrix multiply(Matrix a, Matrix b) {
 
+        if (a == null || b == null) {
+            throw new IllegalArgumentException("Matrices cannot be null");
+        }
 
         if (a.getColCount() != b.getRowCount()) {
             throw new IllegalArgumentException(

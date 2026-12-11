@@ -1,6 +1,7 @@
 package test;
 
 import java.util.Arrays;
+import benchmark.BenchmarkRunner;
 import model.Matrix;
 import multiplier.MatrixMultiplier;
 import multiplier.ParallelMultiplier;
@@ -177,37 +178,24 @@ public class ParallelMultiplierTest {
         check(actual.equals(expected), "400x400 multiplication mismatch");
     }
 
-    private static double medianTimeMs(MatrixMultiplier multiplier, Matrix a, Matrix b) {
-        // Warmup runs
-        multiplier.multiply(a, b);
-        multiplier.multiply(a, b);
-
-        double[] samples = new double[5];
-        for (int i = 0; i < samples.length; i++) {
-            long start = System.nanoTime();
-            multiplier.multiply(a, b);
-            samples[i] = (System.nanoTime() - start) / 1e6;
-        }
-        Arrays.sort(samples);
-        return samples[samples.length / 2];
-    }
-
     private static void bench() {
         System.out.println("Available cores: " + Runtime.getRuntime().availableProcessors());
+        System.out.println("Average runtime (2 warm-up runs, 5 measured runs); speedup uses mean");
+        BenchmarkRunner runner = new BenchmarkRunner(2, 5);
 
         double seq800Time = -1;
         for (int n : new int[]{200, 400, 800}) {
             Matrix a = Matrix.random(n, n, 1L);
             Matrix b = Matrix.random(n, n, 2L);
-            double seqTime = medianTimeMs(SEQ, a, b);
+            double seqTime = runner.measureAverageMs(SEQ, a, b);
             if (n == 800) {
                 seq800Time = seqTime;
             }
 
             System.out.printf("%n%dx%d seq: %.2f ms%n", n, n, seqTime);
             for (int p : PARALLELISM_LEVELS) {
-                double parTime = medianTimeMs(new ParallelMultiplier(16, p), a, b);
-                double speedup = seqTime / parTime;
+                double parTime = runner.measureAverageMs(new ParallelMultiplier(16, p), a, b);
+                double speedup = parTime > 0 ? seqTime / parTime : 0.0;
                 System.out.printf("  threads=%d: %.2f ms, speedup %.2fx%n", p, parTime, speedup);
             }
         }
@@ -217,8 +205,8 @@ public class ParallelMultiplierTest {
             Matrix b800 = Matrix.random(800, 800, 2L);
             System.out.println("\nThreshold effect (800x800, 4 threads)");
             for (int t : THRESHOLDS) {
-                double parTime = medianTimeMs(new ParallelMultiplier(t, 4), a800, b800);
-                double speedup = seq800Time / parTime;
+                double parTime = runner.measureAverageMs(new ParallelMultiplier(t, 4), a800, b800);
+                double speedup = parTime > 0 ? seq800Time / parTime : 0.0;
                 System.out.printf("  threshold=%d: %.2f ms, speedup %.2fx%n", t, parTime, speedup);
             }
         }

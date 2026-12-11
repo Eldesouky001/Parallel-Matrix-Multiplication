@@ -8,7 +8,7 @@ public class BenchmarkResult {
     private final int colsB;
     private final int threads;
     private final int threshold;
-    private final double executionTimeMs;
+    private final double executionTimeMs; 
     private final double speedup;
 
     public BenchmarkResult(

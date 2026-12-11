@@ -1,7 +1,6 @@
 package benchmark;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import model.Matrix;
 import multiplier.MatrixMultiplier;
@@ -28,7 +27,7 @@ public class BenchmarkRunner {
         this.measuredRuns = measuredRuns;
     }
 
-    public double measureMedianMs(MatrixMultiplier multiplier, Matrix a, Matrix b) {
+    public double measureAverageMs(MatrixMultiplier multiplier, Matrix a, Matrix b) {
         if (multiplier == null || a == null || b == null) {
             throw new IllegalArgumentException("Multiplier and matrices cannot be null");
         }
@@ -37,19 +36,14 @@ public class BenchmarkRunner {
             multiplier.multiply(a, b);
         }
 
-        double[] samples = new double[measuredRuns];
+        double totalMs = 0.0;
         for (int i = 0; i < measuredRuns; i++) {
             long start = System.nanoTime();
             multiplier.multiply(a, b);
-            samples[i] = (System.nanoTime() - start) / 1_000_000.0;
+            totalMs += (System.nanoTime() - start) / 1_000_000.0;
         }
 
-        Arrays.sort(samples);
-        int mid = samples.length / 2;
-        if (samples.length % 2 == 1) {
-            return samples[mid];
-        }
-        return (samples[mid - 1] + samples[mid]) / 2.0;
+        return totalMs / measuredRuns;
     }
 
     public List<BenchmarkResult> runSuite(
@@ -68,7 +62,7 @@ public class BenchmarkRunner {
         Matrix b = Matrix.random(colsA, colsB, seedB);
 
         MatrixMultiplier sequential = new SequentialMultiplier();
-        double seqTime = measureMedianMs(sequential, a, b);
+        double seqTime = measureAverageMs(sequential, a, b);
 
         List<BenchmarkResult> results = new ArrayList<>();
         results.add(new BenchmarkResult(
@@ -87,7 +81,7 @@ public class BenchmarkRunner {
                 throw new IllegalArgumentException("Thread count must be positive: " + threads);
             }
             MatrixMultiplier parallel = new ParallelMultiplier(threshold, threads);
-            double parTime = measureMedianMs(parallel, a, b);
+            double parTime = measureAverageMs(parallel, a, b);
             double speedup = parTime > 0 ? seqTime / parTime : 0.0;
 
             results.add(new BenchmarkResult(
@@ -107,7 +101,7 @@ public class BenchmarkRunner {
 
     public void printResults(List<BenchmarkResult> results) {
         System.out.printf("%-12s %-18s %-8s %-10s %-14s %-10s%n",
-                "Algorithm", "Dimensions", "Threads", "Threshold", "Time (ms)", "Speedup");
+                "Algorithm", "Dimensions", "Threads", "Threshold", "Avg Time (ms)", "Speedup");
         System.out.println("----------------------------------------------------------------------------");
         for (BenchmarkResult r : results) {
             String thresholdStr = r.getThreshold() > 0 ? String.valueOf(r.getThreshold()) : "-";

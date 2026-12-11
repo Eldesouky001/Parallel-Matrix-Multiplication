@@ -108,7 +108,7 @@ public class MatrixBenchmarkUI extends JFrame {
 
         // --- CENTER SECTION (Table Card) ---
         String[] columns = {
-            "Algorithm", "Dimensions", "Threads", "Threshold", "Time (ms)", "Speedup"
+            "Algorithm", "Dimensions", "Threads", "Threshold", " Avg Time (ms)", "Speedup"
         };
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
