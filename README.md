@@ -62,3 +62,32 @@ src/
 └── test/
     ├── MatrixTest.java             # Unit tests for Matrix operations and validation
     └── ParallelMultiplierTest.java # Correctness, edge-case, race, and benchmark checks
+```
+
+---
+
+## Bonus Features
+- **Interactive Swing Benchmarking UI (`MatrixBenchmarkUI`):** Allows configuring matrix dimensions ($M \times K$ and $K \times N$), granularity threshold, thread counts, and measured runs dynamically, executing benchmarks asynchronously via `SwingWorker` without freezing the interface.
+- **Automated Multi-Configuration CLI Benchmark (`BenchmarkRunner`):** Evaluates multiple matrix scales ($200 \times 200$, $400 \times 400$, $800 \times 800$), thread levels, and threshold sensitivity with JVM warm-up and averaged timings.
+- **Comprehensive Edge-Case & Race-Condition Test Suite (`ParallelMultiplierTest`):** Stress-tests concurrency safety across 200 repeated runs on shared and fresh multiplier instances alongside algebraic edge cases.
+
+---
+
+## How to Build and Run
+1. **Compile all Java sources** from the project root directory:
+   ```bash
+   javac -d out src/model/*.java src/multiplier/*.java src/benchmark/*.java src/ui/*.java src/test/*.java
+   ```
+2. **Run unit and correctness tests:**
+   ```bash
+   java -cp out test.MatrixTest
+   java -cp out test.ParallelMultiplierTest
+   ```
+3. **Run the console benchmark:**
+   ```bash
+   java -cp out benchmark.BenchmarkRunner
+   ```
+4. **Launch the Swing Benchmark GUI:**
+   ```bash
+   java -cp out ui.MatrixBenchmarkUI
+   ```
